@@ -1,7 +1,5 @@
-
 const express = require("express");
 const router = express.Router();
-
 const protect = require("../middleware/authMiddleware");
 
 const {
@@ -9,11 +7,13 @@ const {
   getBugs,
   getBugById,
   updateBug,
-  deleteBug
+  deleteBug,
+  addComment
 } = require("../controllers/bugController");
 
 router.post("/", protect, createBug);
 router.get("/", protect, getBugs);
+router.post("/:id/comments", protect, addComment);
 router.get("/:id", protect, getBugById);
 router.put("/:id", protect, updateBug);
 router.delete("/:id", protect, deleteBug);

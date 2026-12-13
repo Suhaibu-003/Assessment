@@ -1,6 +1,10 @@
 
 const Bug = require("../models/Bug");
 
+const canManageBug = (bug, user) =>
+  user.role === "Admin" ||
+  (bug.reportedBy && bug.reportedBy.toString() === user.id);
+
 // Create a bug
 exports.createBug = async (req, res) => {
   try {
@@ -25,8 +29,7 @@ exports.createBug = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({
-      message: "Failed to create bug",
-      error: error.message
+      message: "Failed to create bug"
     });
   }
 };
@@ -42,8 +45,7 @@ exports.getBugs = async (req, res) => {
     res.status(200).json(bugs);
   } catch (error) {
     res.status(500).json({
-      message: "Failed to fetch bugs",
-      error: error.message
+      message: "Failed to fetch bugs"
     });
   }
 };
@@ -53,20 +55,16 @@ exports.getBugById = async (req, res) => {
   try {
     const bug = await Bug.findById(req.params.id)
       .populate("reportedBy", "name email")
-      .populate("assignedTo", "name email");
+      .populate("assignedTo", "name email")
+      .populate("comments.user", "name");
 
     if (!bug) {
-      return res.status(404).json({
-        message: "Bug not found"
-      });
+      return res.status(404).json({ message: "Bug not found" });
     }
 
     res.status(200).json(bug);
   } catch (error) {
-    res.status(500).json({
-      message: "Failed to fetch bug",
-      error: error.message
-    });
+    res.status(500).json({ message: "Failed to fetch bug" });
   }
 };
 
@@ -88,17 +86,22 @@ exports.updateBug = async (req, res) => {
       }
     }
 
-    const bug = await Bug.findByIdAndUpdate(
-      req.params.id,
-      updates,
-      { new: true, runValidators: true }
-    );
+    const bug = await Bug.findById(req.params.id);
 
     if (!bug) {
       return res.status(404).json({
         message: "Bug not found"
       });
     }
+
+    if (!canManageBug(bug, req.user)) {
+      return res.status(403).json({
+        message: "You are not allowed to update this bug"
+      });
+    }
+
+    Object.assign(bug, updates);
+    await bug.save();
 
     res.status(200).json({
       message: "Bug updated successfully",
@@ -106,8 +109,7 @@ exports.updateBug = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({
-      message: "Failed to update bug",
-      error: error.message
+      message: "Failed to update bug"
     });
   }
 };
@@ -115,7 +117,7 @@ exports.updateBug = async (req, res) => {
 // Delete bug
 exports.deleteBug = async (req, res) => {
   try {
-    const bug = await Bug.findByIdAndDelete(req.params.id);
+    const bug = await Bug.findById(req.params.id);
 
     if (!bug) {
       return res.status(404).json({
@@ -123,13 +125,47 @@ exports.deleteBug = async (req, res) => {
       });
     }
 
+    if (!canManageBug(bug, req.user)) {
+      return res.status(403).json({
+        message: "You are not allowed to delete this bug"
+      });
+    }
+
+    await bug.deleteOne();
+
     res.status(200).json({
       message: "Bug deleted successfully"
     });
   } catch (error) {
     res.status(500).json({
-      message: "Failed to delete bug",
-      error: error.message
+      message: "Failed to delete bug"
     });
+  }
+};
+// Add comment
+exports.addComment = async (req, res) => {
+  try {
+    const { message } = req.body;
+
+    if (!message || !message.trim()) {
+      return res.status(400).json({ message: "Comment is required" });
+    }
+
+    const bug = await Bug.findById(req.params.id);
+
+    if (!bug) {
+      return res.status(404).json({ message: "Bug not found" });
+    }
+
+    bug.comments.push({
+      user: req.user.id,
+      message: message.trim()
+    });
+
+    await bug.save();
+
+    res.status(201).json({ message: "Comment added", bug });
+  } catch (error) {
+    res.status(500).json({ message: "Failed to add comment" });
   }
 };

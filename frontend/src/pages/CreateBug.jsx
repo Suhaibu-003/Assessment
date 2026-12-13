@@ -7,16 +7,21 @@ import Sidebar from "../components/Sidebar";
 
 function CreateBug() {
   const navigate = useNavigate();
+
   const [form, setForm] = useState({
     title: "",
     description: "",
     priority: "Medium"
   });
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -28,7 +33,9 @@ function CreateBug() {
       await API.post("/bugs", form);
       navigate("/bugs");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to create bug");
+      setError(
+        err.response?.data?.message || "Failed to create bug"
+      );
     } finally {
       setLoading(false);
     }
@@ -37,14 +44,22 @@ function CreateBug() {
   return (
     <>
       <Navbar />
+
       <div className="container-fluid">
         <div className="row">
-          <div className="col-md-2 p-0"><Sidebar /></div>
+          <div className="col-md-2 p-0">
+            <Sidebar />
+          </div>
+
           <div className="col-md-10 p-4">
             <h2 className="mb-4">Create New Bug</h2>
 
-            <div className="card border-0 shadow-sm p-4" style={{ maxWidth: "750px" }}>
-              {error && <div className="alert alert-danger">{error}</div>}
+            <div className="card shadow-sm border-0 p-4"
+              style={{ maxWidth: "750px" }}>
+
+              {error && (
+                <div className="alert alert-danger">{error}</div>
+              )}
 
               <form onSubmit={handleSubmit}>
                 <div className="mb-3">
@@ -87,7 +102,11 @@ function CreateBug() {
                   </select>
                 </div>
 
-                <button className="btn btn-primary" disabled={loading}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={loading}
+                >
                   {loading ? "Creating..." : "Create Bug"}
                 </button>
 
