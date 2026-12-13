@@ -22,6 +22,18 @@ app.get("/", (req, res) => {
   res.send("DevTrack API is running");
 });
 
+app.use((req, res) => {
+  res.status(404).json({ message: "Route not found" });
+});
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "Invalid JSON request body" });
+  }
+  return res.status(500).json({ message: "Internal server error" });
+});
+
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {

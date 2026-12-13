@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const router = express.Router();
 const protect = require("../middleware/authMiddleware");
 
@@ -8,14 +9,26 @@ const {
   getBugById,
   updateBug,
   deleteBug,
-  addComment
+  addComment,
+  assignBug,
+  getDashboard
 } = require("../controllers/bugController");
 
-router.post("/", protect, createBug);
-router.get("/", protect, getBugs);
-router.post("/:id/comments", protect, addComment);
-router.get("/:id", protect, getBugById);
-router.put("/:id", protect, updateBug);
-router.delete("/:id", protect, deleteBug);
+router.use(protect);
+router.get("/dashboard", getDashboard);
+router.param("id", (req, res, next, id) => {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    return res.status(400).json({ message: "Invalid bug ID" });
+  }
+  return next();
+});
+
+router.post("/", createBug);
+router.get("/", getBugs);
+router.post("/:id/comments", addComment);
+router.patch("/:id/assignment", protect.requireAdmin, assignBug);
+router.get("/:id", getBugById);
+router.put("/:id", updateBug);
+router.delete("/:id", deleteBug);
 
 module.exports = router;

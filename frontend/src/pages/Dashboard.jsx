@@ -1,19 +1,29 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  ArrowUpRight,
+  Bug,
+  CheckCircle2,
+  CircleDot,
+  Clock3,
+  FlaskConical,
+  Plus
+} from "lucide-react";
 import API from "../services/api";
-import Navbar from "../components/Navbar";
-import Sidebar from "../components/Sidebar";
+import AppLayout from "../components/AppLayout";
+import EmptyState from "../components/EmptyState";
+import { PriorityBadge, StatusBadge } from "../components/BugBadges";
 
 function Dashboard() {
-  const [bugs, setBugs] = useState([]);
+  const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchBugs = async () => {
       try {
-        const response = await API.get("/bugs");
-        setBugs(response.data);
+        const response = await API.get("/bugs/dashboard");
+        setDashboard(response.data);
       } catch (err) {
         setError(err.response?.data?.message || "Unable to load bugs");
       } finally {
@@ -25,92 +35,95 @@ function Dashboard() {
   }, []);
 
   const counts = [
-    { title: "Total Bugs", value: bugs.length },
-    { title: "Open", value: bugs.filter(b => b.status === "Open").length },
-    { title: "In Progress", value: bugs.filter(b => b.status === "In Progress").length },
-    { title: "Resolved", value: bugs.filter(b => b.status === "Resolved").length }
+    { title: "Total issues", value: dashboard?.total ?? 0, icon: Bug, color: "blue" },
+    { title: "Open", value: dashboard?.open ?? 0, icon: CircleDot, color: "cyan" },
+    { title: "In progress", value: dashboard?.inProgress ?? 0, icon: Clock3, color: "amber" },
+    { title: "Testing", value: dashboard?.testing ?? 0, icon: FlaskConical, color: "violet" },
+    { title: "Resolved", value: dashboard?.resolved ?? 0, icon: CheckCircle2, color: "green" }
   ];
 
   return (
-    <>
-      <Navbar />
-
-      <div className="container-fluid">
-        <div className="row">
-          <div className="col-md-2 p-0">
-            <Sidebar />
-          </div>
-
-          <div className="col-md-10 p-4">
-            <div className="d-flex justify-content-between align-items-center mb-4">
-              <div>
-                <h2>Dashboard</h2>
-                <p className="text-secondary">Track and manage software issues.</p>
-              </div>
-
-              <Link to="/create-bug" className="btn btn-primary">
-                + Create Bug
-              </Link>
-            </div>
-
-            {loading ? (
-              <p>Loading dashboard...</p>
-            ) : error ? (
-              <div className="alert alert-danger">{error}</div>
-            ) : (
-              <>
-                <div className="row g-3 mb-4">
-                  {counts.map(item => (
-                    <div className="col-md-3" key={item.title}>
-                      <div className="card shadow-sm border-0 p-3">
-                        <p className="text-secondary mb-2">{item.title}</p>
-                        <h2 className="fw-bold">{item.value}</h2>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="card shadow-sm border-0 p-3">
-                  <h5 className="mb-3">Recent Bugs</h5>
-
-                  {bugs.length === 0 ? (
-                    <p>No bugs reported yet.</p>
-                  ) : (
-                    <div className="table-responsive">
-                      <table className="table table-hover">
-                        <thead>
-                          <tr>
-                            <th>Title</th>
-                            <th>Priority</th>
-                            <th>Status</th>
-                            <th>Reported By</th>
-                          </tr>
-                        </thead>
-
-                        <tbody>
-                          {bugs.slice(0, 5).map(bug => (
-                            <tr key={bug._id}>
-                              <td>
-                                <Link to={`/bugs/${bug._id}`}>
-                                  {bug.title}
-                                </Link>
-                              </td>
-                              <td>{bug.priority}</td>
-                              <td>{bug.status}</td>
-                              <td>{bug.reportedBy?.name || "Unknown"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
+    <AppLayout>
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">Overview</div>
+          <h1>Dashboard</h1>
+          <p>Monitor issue activity and keep your team moving.</p>
         </div>
+        <Link to="/create-bug" className="btn btn-primary">
+          <Plus /> Create issue
+        </Link>
       </div>
-    </>
+
+      {error && <div className="alert alert-danger mb-4" role="alert">{error}</div>}
+
+      {loading ? (
+        <div className="loader-row" role="status">
+          <span className="spinner-border" aria-hidden="true" />
+          Loading your workspace...
+        </div>
+      ) : !error && (
+        <>
+          <div className="row g-3 mb-4">
+            {counts.map(({ title, value, icon: Icon, color }) => (
+              <div className="col-6 col-md-4 col-xl" key={title}>
+                <article className="stat-card">
+                  <div className="stat-topline">
+                    <span className="stat-label">{title}</span>
+                    <span className={`stat-icon ${color}`}><Icon /></span>
+                  </div>
+                  <p className="stat-value">{value}</p>
+                </article>
+              </div>
+            ))}
+          </div>
+
+          <section className="section-card">
+            <header className="section-card-header">
+              <div>
+                <h2>Recent issues</h2>
+                <span className="small text-secondary">Latest updates across your workspace</span>
+              </div>
+              <Link to="/bugs" className="btn btn-light btn-sm">
+                View all <ArrowUpRight />
+              </Link>
+            </header>
+            {(dashboard?.recent || []).length === 0 ? (
+              <EmptyState
+                title="Nothing to track yet"
+                description="Create your first issue to start organizing work and tracking progress."
+                action={<Link className="btn btn-primary btn-sm" to="/create-bug"><Plus /> Create issue</Link>}
+              />
+            ) : (
+              <div className="table-responsive">
+                <table className="table table-hover">
+                  <thead>
+                    <tr>
+                      <th>Issue</th>
+                      <th>Status</th>
+                      <th>Priority</th>
+                      <th>Reported by</th>
+                      <th>Assigned to</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboard.recent.map((bug) => (
+                      <tr key={bug._id}>
+                        <td><Link className="bug-title-link" to={`/bugs/${bug._id}`}>{bug.title}</Link></td>
+                        <td><StatusBadge status={bug.status} /></td>
+                        <td><PriorityBadge priority={bug.priority} /></td>
+                        <td>{bug.reportedBy?.name || "Unknown"}</td>
+                        <td>{bug.assignedTo?.name || <span className="text-secondary">Unassigned</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </AppLayout>
   );
 }
 

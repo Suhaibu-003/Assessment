@@ -3,14 +3,21 @@ const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-// Register
+const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 exports.register = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body || {};
 
-    if (!name || !email || !password) {
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof email !== "string" ||
+      !validEmail.test(email.trim()) ||
+      typeof password !== "string"
+    ) {
       return res.status(400).json({
-        message: "All fields are required"
+        message: "A name, valid email and password are required"
       });
     }
 
@@ -20,7 +27,8 @@ exports.register = async (req, res) => {
       });
     }
 
-    const existingUser = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
       return res.status(409).json({
@@ -31,8 +39,8 @@ exports.register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password: hashedPassword,
       role: "Developer"
     });
@@ -47,25 +55,31 @@ exports.register = async (req, res) => {
       }
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "Email already registered" });
+    }
     res.status(500).json({
-      message: "Registration failed",
-      error: error.message
+      message: "Registration failed"
     });
   }
 };
 
-// Login
 exports.login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !password) {
       return res.status(400).json({
         message: "Email and password are required"
       });
     }
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!validEmail.test(normalizedEmail)) {
+      return res.status(400).json({ message: "A valid email is required" });
+    }
+
+    const user = await User.findOne({ email: normalizedEmail }).select("+password");
 
     if (!user) {
       return res.status(401).json({
@@ -100,10 +114,20 @@ exports.login = async (req, res) => {
         role: user.role
       }
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({
-      message: "Login failed",
-      error: error.message
+      message: "Login failed"
     });
+  }
+};
+
+exports.getDevelopers = async (req, res) => {
+  try {
+    const users = await User.find({ role: "Developer" })
+      .select("_id name email")
+      .sort({ name: 1 });
+    res.status(200).json(users);
+  } catch {
+    res.status(500).json({ message: "Failed to fetch developers" });
   }
 };

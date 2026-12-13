@@ -1,9 +1,10 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Bug, Plus, Search, SlidersHorizontal } from "lucide-react";
 import API from "../services/api";
-import Navbar from "../components/Navbar";
-import Sidebar from "../components/Sidebar";
+import AppLayout from "../components/AppLayout";
+import EmptyState from "../components/EmptyState";
+import { PriorityBadge, StatusBadge } from "../components/BugBadges";
 
 function BugList() {
   const [bugs, setBugs] = useState([]);
@@ -11,18 +12,23 @@ function BugList() {
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
   const [error, setError] = useState("");
-
-  const fetchBugs = async () => {
-    try {
-      const response = await API.get("/bugs");
-      setBugs(response.data);
-    } catch (err) {
-      setError("Unable to load bugs");
-    }
-  };
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchBugs();
+    let active = true;
+    API.get("/bugs")
+      .then((response) => {
+        if (active) setBugs(response.data);
+      })
+      .catch((err) => {
+        if (active) setError(err.response?.data?.message || "Unable to load bugs");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filteredBugs = bugs.filter((bug) =>
@@ -32,87 +38,118 @@ function BugList() {
   );
 
   return (
-    <>
-      <Navbar />
-      <div className="container-fluid">
-        <div className="row">
-          <div className="col-md-2 p-0"><Sidebar /></div>
-          <div className="col-md-10 p-4">
-            <div className="d-flex justify-content-between mb-4">
-              <h2>All Bugs</h2>
-              <Link to="/create-bug" className="btn btn-primary">
-                + Create Bug
-              </Link>
-            </div>
+    <AppLayout>
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">Issue tracker</div>
+          <h1>All issues</h1>
+          <p>Search, filter and review reported software issues.</p>
+        </div>
+        <Link to="/create-bug" className="btn btn-primary">
+          <Plus /> Create issue
+        </Link>
+      </div>
 
-            <div className="row g-2 mb-3">
-              <div className="col-md-4">
+      {error && <div className="alert alert-danger mb-3" role="alert">{error}</div>}
+
+      <section className="section-card">
+        <div className="section-card-body">
+          <div className="row g-2 align-items-end">
+            <div className="col-12 col-lg-6">
+              <label className="form-label" htmlFor="bug-search">Search issues</label>
+              <div className="input-group">
+                <span className="input-group-text bg-white border-end-0" aria-hidden="true">
+                  <Search size={17} className="text-secondary" />
+                </span>
                 <input
-                  className="form-control"
-                  placeholder="Search bugs..."
+                  id="bug-search"
+                  className="form-control border-start-0 ps-0"
+                  placeholder="Search by issue title..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
-              <div className="col-md-3">
-                <select className="form-select" value={status}
-                  onChange={(e) => setStatus(e.target.value)}>
-                  <option value="">All Statuses</option>
-                  <option>Open</option>
-                  <option>In Progress</option>
-                  <option>Testing</option>
-                  <option>Resolved</option>
-                </select>
-              </div>
-              <div className="col-md-3">
-                <select className="form-select" value={priority}
-                  onChange={(e) => setPriority(e.target.value)}>
-                  <option value="">All Priorities</option>
-                  <option>Critical</option>
-                  <option>High</option>
-                  <option>Medium</option>
-                  <option>Low</option>
-                </select>
-              </div>
             </div>
-
-            {error && <div className="alert alert-danger">{error}</div>}
-
-            <div className="card border-0 shadow-sm p-3">
-              <div className="table-responsive">
-                <table className="table table-hover">
-                  <thead>
-                    <tr>
-                      <th>Title</th>
-                      <th>Priority</th>
-                      <th>Status</th>
-                      <th>Reported By</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredBugs.map((bug) => (
-                      <tr key={bug._id}>
-                        <td>{bug.title}</td>
-                        <td>{bug.priority}</td>
-                        <td>{bug.status}</td>
-                        <td>{bug.reportedBy?.name || "Unknown"}</td>
-                        <td>
-                          <Link to={`/bugs/${bug._id}`} className="btn btn-sm btn-outline-primary">
-                            View
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {filteredBugs.length === 0 && <p>No bugs found.</p>}
-              </div>
+            <div className="col-6 col-lg-3">
+              <label className="form-label" htmlFor="status-filter">Status</label>
+              <select id="status-filter" className="form-select" value={status}
+                onChange={(e) => setStatus(e.target.value)}>
+                <option value="">All statuses</option>
+                <option>Open</option>
+                <option>In Progress</option>
+                <option>Testing</option>
+                <option>Resolved</option>
+              </select>
+            </div>
+            <div className="col-6 col-lg-3">
+              <label className="form-label" htmlFor="priority-filter">Priority</label>
+              <select id="priority-filter" className="form-select" value={priority}
+                onChange={(e) => setPriority(e.target.value)}>
+                <option value="">All priorities</option>
+                <option>Critical</option>
+                <option>High</option>
+                <option>Medium</option>
+                <option>Low</option>
+              </select>
             </div>
           </div>
         </div>
-      </div>
-    </>
+
+        {loading ? (
+          <div className="loader-row" role="status">
+            <span className="spinner-border" aria-hidden="true" />
+            Loading issues...
+          </div>
+        ) : error ? null : filteredBugs.length === 0 ? (
+          <EmptyState
+            icon={search || status || priority ? SlidersHorizontal : Bug}
+            title={search || status || priority ? "No matching issues" : "No issues yet"}
+            description={search || status || priority
+              ? "Try changing the search text or clearing one of the filters."
+              : "When your team reports issues, they will appear here."}
+            action={bugs.length === 0
+              ? <Link to="/create-bug" className="btn btn-primary btn-sm"><Plus /> Create issue</Link>
+              : null}
+          />
+        ) : (
+          <>
+            <div className="section-card-header">
+              <h2>{filteredBugs.length} {filteredBugs.length === 1 ? "issue" : "issues"}</h2>
+            </div>
+            <div className="table-responsive">
+              <table className="table table-hover">
+                <thead>
+                  <tr>
+                    <th>Issue</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Reported by</th>
+                    <th>Assigned to</th>
+                    <th><span className="visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredBugs.map((bug) => (
+                    <tr key={bug._id}>
+                      <td><Link className="bug-title-link" to={`/bugs/${bug._id}`}>{bug.title}</Link></td>
+                      <td><PriorityBadge priority={bug.priority} /></td>
+                      <td><StatusBadge status={bug.status} /></td>
+                      <td>{bug.reportedBy?.name || "Unknown"}</td>
+                      <td>{bug.assignedTo?.name || <span className="text-secondary">Unassigned</span>}</td>
+                      <td>
+                        <Link to={`/bugs/${bug._id}`} className="btn btn-light btn-sm">
+                          View
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
+    </AppLayout>
   );
 }
 
