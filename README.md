@@ -80,7 +80,6 @@ DevTrack/
 │   ├── server.js
 │   └── package.json
 │
-├── screenshots/
 ├── README.md
 └── .gitignore
 ```
