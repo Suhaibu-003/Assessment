@@ -11,7 +11,9 @@ const bugRoutes = require("./routes/bugRoutes");
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+  origin: process.env.CLIENT_URL || "http://localhost:5173"
+}));
 app.use(express.json());
 
 // Authentication routes
